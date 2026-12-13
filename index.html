@@ -1,0 +1,1850 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>棒針圖解與文字解雙向轉換器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        yarn: {
+                            50: '#fdfbf7',
+                            100: '#f7f2e7',
+                            200: '#ede1cc',
+                            300: '#dec7a5',
+                            400: '#cca678',
+                            500: '#bc8853',
+                            600: '#a87041',
+                            700: '#8b5836',
+                            800: '#714830',
+                            900: '#5c3b29',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* 自訂捲軸樣式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f7f2e7;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #dec7a5;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #bc8853;
+        }
+    </style>
+</head>
+<body class="bg-yarn-50 text-yarn-900 min-h-screen flex flex-col font-sans">
+
+    <!-- 頂部導覽與工具列 -->
+    <header class="bg-white border-b border-yarn-200 sticky top-0 z-30 shadow-sm">
+        <div class="w-full px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- 品牌標題 -->
+            <div class="flex items-center space-x-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-sm">
+                    <!-- 棒針圖示 -->
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 20L20 4M4 4l16 16M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm13 0a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-yarn-900 leading-tight">棒針圖解與文字解雙向轉換器</h1>
+                    <p class="text-xs text-yarn-600 hidden sm:block">支援圖解繪製、文字編織解同步轉換與行進度追蹤</p>
+                </div>
+            </div>
+
+            <!-- 常用花樣範本與語言切換 -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- 匯出與匯入備份檔按鈕 (方便跨裝置轉移織圖) -->
+                <div class="inline-flex rounded-lg border border-yarn-300 bg-yarn-50 p-0.5">
+                    <button id="exportTxtBtn" type="button" class="px-2.5 py-1 text-xs font-medium text-yarn-800 hover:bg-yarn-200 rounded-md transition" title="下載織圖與進度 TXT 檔">
+                        💾 匯出 TXT
+                    </button>
+                    <button id="importTxtBtn" type="button" class="px-2.5 py-1 text-xs font-medium text-yarn-800 hover:bg-yarn-200 rounded-md transition" title="從 TXT 檔還原織圖與進度">
+                        📂 匯入 TXT
+                    </button>
+                    <input id="importFileInput" type="file" accept=".txt" class="hidden">
+                </div>
+
+                <select id="presetSelect" class="text-xs sm:text-sm bg-yarn-50 border border-yarn-300 text-yarn-800 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <option value="seed">範本：桂花針 (Seed Stitch)</option>
+                    <option value="rib2x2">範本：雙羅紋 (2x2 Rib)</option>
+                    <option value="lace_diamond">範本：鏤空菱形花樣 (Lace)</option>
+                    <option value="stockinette">範本：全平面針 (Stockinette)</option>
+                    <option value="custom" disabled>自訂圖樣</option>
+                </select>
+
+                <!-- 語言切換按鈕 -->
+                <div class="inline-flex rounded-lg border border-yarn-300 bg-yarn-100 p-0.5">
+                    <button id="langZhBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-yarn-900 shadow-sm transition">中文</button>
+                    <button id="langEnBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition">EN</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 行動裝置專屬：圖解 / 文字解 快速切換分頁列 -->
+    <div class="lg:hidden bg-yarn-100 border-b border-yarn-200 px-4 py-2 sticky top-[57px] z-20">
+        <div class="grid grid-cols-2 gap-1 bg-yarn-200/70 p-1 rounded-xl">
+            <button id="mobileTabChart" type="button" class="py-1.5 text-xs font-bold rounded-lg bg-white text-amber-700 shadow-sm transition">
+                📊 圖解模式 (Chart)
+            </button>
+            <button id="mobileTabText" type="button" class="py-1.5 text-xs font-bold rounded-lg text-yarn-700 hover:text-yarn-900 transition">
+                📝 文字解模式 (Written)
+            </button>
+        </div>
+    </div>
+
+    <!-- 主內容區：雙欄響應式佈局 -->
+    <main class="flex-1 w-full px-4 sm:px-8 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+        <!-- 左側面板：棒針圖解編輯與進度追蹤區 (佔 7 欄) -->
+        <section id="chartPanel" class="lg:col-span-7 bg-white rounded-2xl border border-yarn-200 shadow-sm overflow-hidden flex flex-col">
+            <!-- 圖解控制列：片織/圈織 與 網格尺寸調整 -->
+            <div class="p-3.5 sm:p-4 border-b border-yarn-200 bg-yarn-50/70 flex flex-wrap items-center justify-between gap-3">
+                <!-- 編織方式切換 -->
+                <div class="flex items-center space-x-2">
+                    <span class="text-xs font-semibold text-yarn-700">編織方式:</span>
+                    <div class="inline-flex rounded-lg border border-yarn-300 bg-yarn-100 p-0.5">
+                        <button id="modeFlatBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-amber-700 shadow-sm transition">
+                            片織 (來回)
+                        </button>
+                        <button id="modeRoundBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition">
+                            圈織 (輪織)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 針數與行數設定 -->
+                <div class="flex items-center space-x-2 text-xs">
+                    <label class="flex items-center space-x-1 text-yarn-700">
+                        <span>針數:</span>
+                        <input id="colsInput" type="number" min="2" max="30" value="12" class="w-12 px-1.5 py-1 text-center bg-white border border-yarn-300 rounded-md font-semibold text-yarn-900 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                    </label>
+                    <label class="flex items-center space-x-1 text-yarn-700">
+                        <span>行數:</span>
+                        <input id="rowsInput" type="number" min="2" max="40" value="8" class="w-12 px-1.5 py-1 text-center bg-white border border-yarn-300 rounded-md font-semibold text-yarn-900 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                    </label>
+                    <button id="resizeBtn" type="button" class="px-2.5 py-1 bg-yarn-200 hover:bg-yarn-300 text-yarn-900 font-semibold rounded-md transition">
+                        套用尺寸
+                    </button>
+                </div>
+            </div>
+
+            <!-- 針法符號畫筆工具列 (支援分類切換與圖示/文字查看) -->
+            <div class="px-3.5 py-2.5 border-b border-yarn-200 bg-white flex flex-col gap-2">
+                <!-- 分類分頁與操作指南切換 -->
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div id="categoryTabs" class="flex flex-wrap items-center gap-1">
+                        <!-- JS 動態生成分類標籤 -->
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button id="toggleGuideBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-medium transition">
+                            📖 針法詳細解說
+                        </button>
+                        <button id="clearChartBtn" type="button" class="text-xs text-yarn-500 hover:text-rose-600 underline px-1.5 py-1 transition">
+                            重置為全下針
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 針法符號畫筆按鈕區 -->
+                <div id="paletteContainer" class="flex flex-wrap items-center gap-1.5 py-0.5">
+                    <!-- JS 動態生成針法按鈕 -->
+                </div>
+
+                <!-- 針法操作解說小卡 (顯示目前選中針法的 PDF 原文與步驟解說) -->
+                <div id="stitchGuideBox" class="bg-yarn-50 border border-yarn-200 rounded-xl p-2.5 text-xs flex items-start gap-3">
+                    <div id="guideSymbolPreview" class="w-12 h-10 shrink-0 bg-white border border-yarn-300 rounded-lg flex items-center justify-center text-yarn-900 shadow-xs">
+                        <!-- 符號預覽 -->
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center flex-wrap gap-2">
+                            <span id="guideTitle" class="font-bold text-yarn-900">1、下針 (表針)</span>
+                            <span id="guideEnBadge" class="text-[11px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-mono font-semibold">k</span>
+                            <span id="guideCategoryBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-yarn-200 text-yarn-800">基礎與滑浮針</span>
+                            <span id="guideSpanBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono">佔 1 針</span>
+                        </div>
+                        <p id="guideDesc" class="text-yarn-700 mt-1 leading-relaxed">
+                            右針從內側插入，將線從內側拉出編織。
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 圖解網格畫布區 -->
+            <div class="flex-1 px-3 sm:px-4 pt-2 pb-4 bg-yarn-50/50 flex flex-col items-center justify-start">
+                <div class="w-full overflow-x-auto flex justify-center">
+                    <!-- 網格與行列標號容器 -->
+                    <div id="chartWrapper" class="relative no-select">
+                        <!-- JS 動態渲染圖解網格 -->
+                    </div>
+                </div>
+
+                <!-- 編織進度追蹤控制列 (行 Highlight 與 上一行/下一行 按鈕) -->
+                <div class="mt-4 w-full max-w-2xl bg-white border border-amber-300/80 rounded-xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+                    <button id="prevRowBtn" type="button" class="flex items-center space-x-1 px-3 py-2 rounded-lg text-xs font-semibold bg-yarn-100 hover:bg-yarn-200 text-yarn-800 transition active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        <span>上一行</span>
+                    </button>
+
+                    <div class="flex items-center space-x-2">
+                        <span class="text-xs text-yarn-600 hidden sm:inline">目前進度:</span>
+                        <span id="activeRowIndicator" class="text-sm font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-md border border-amber-300">
+                            第 1 / 8 行
+                        </span>
+                        <button id="toggleFocusModeBtn" type="button" class="text-[11px] px-2 py-1 rounded border border-yarn-300 bg-yarn-50 hover:bg-yarn-100 text-yarn-700 transition" title="開啟聚光燈模式，淡化非目前行">
+                            聚光燈: 關
+                        </button>
+                        <button id="toggleHighlightBtn" type="button" class="text-[11px] text-yarn-500 hover:text-yarn-800 underline px-1" title="開啟或關閉行高亮標記">
+                            隱藏標記
+                        </button>
+                    </div>
+
+                    <button id="nextRowBtn" type="button" class="flex items-center space-x-1 px-4 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white transition shadow-sm active:scale-95">
+                        <span>做完，下一行</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg>
+                    </button>
+                </div>
+
+                <!-- 閱讀方向提示圖例 -->
+                <div class="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs text-yarn-600">
+                    <span class="flex items-center gap-1">
+                        <span class="inline-block w-2.5 h-2.5 rounded-full bg-yarn-600"></span>
+                        圖解符號皆顯示為「正面視角 (RS)」
+                    </span>
+                    <span id="directionHint" class="font-medium text-yarn-800 bg-yarn-100 px-2.5 py-1 rounded-md">
+                        片織提示：奇數行 ← (正面)，偶數行 → (反面自動反轉針法)
+                    </span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 右側面板：文字編織解檢視與同步編輯區 (佔 5 欄) -->
+        <section id="textPanel" class="hidden lg:flex lg:col-span-5 bg-white rounded-2xl border border-yarn-200 shadow-sm overflow-hidden flex-col">
+            <!-- 文字解標題與操作列 -->
+            <div class="p-3.5 sm:p-4 border-b border-yarn-200 bg-yarn-50/70 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center space-x-2">
+                    <h2 class="text-sm font-bold text-yarn-900">文字編織說明 (Written)</h2>
+                    <label class="inline-flex items-center space-x-1 text-xs text-yarn-700 cursor-pointer select-none ml-2">
+                        <input id="compressCheckbox" type="checkbox" checked class="rounded text-amber-600 focus:ring-amber-500 border-yarn-300">
+                        <span>合併連續針目</span>
+                    </label>
+                </div>
+
+                <div class="flex items-center space-x-1.5">
+                    <!-- 切換卡片模式 / 純文字編輯模式 -->
+                    <button id="toggleTextEditBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-lg border border-yarn-300 bg-white hover:bg-yarn-100 text-yarn-800 transition">
+                        ✏️ 編輯純文字
+                    </button>
+                    <button id="copyTextBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-yarn-800 hover:bg-yarn-900 text-white transition">
+                        複製文字
+                    </button>
+                </div>
+            </div>
+
+            <!-- 同步進度控制小列 (方便在純文字模式下也能直接按下一行) -->
+            <div class="px-4 py-2 bg-amber-50/80 border-b border-amber-200/70 flex items-center justify-between text-xs">
+                <span class="text-amber-900 font-medium">點擊下方任一行可鎖定進度，或按鍵盤 <kbd class="px-1.5 py-0.5 bg-white border border-amber-300 rounded text-[10px]">空白鍵</kbd> 推進</span>
+                <button id="sideNextRowBtn" type="button" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">
+                    下一行 ↑
+                </button>
+            </div>
+
+            <!-- 結構化行卡片檢視區 (預設顯示) -->
+            <div id="structuredView" class="flex-1 p-4 sm:p-5 space-y-2.5 bg-yarn-50/30">
+                <!-- JS 動態生成每行文字卡片 -->
+            </div>
+
+            <!-- 純文字雙向編輯器 (點擊「編輯純文字」時切換顯示) -->
+            <div id="rawEditorView" class="hidden flex-1 p-4 sm:p-5 flex-col space-y-3 bg-yarn-50/30">
+                <p class="text-xs text-yarn-600">
+                    支援直接修改文字解（例如：<code class="bg-yarn-100 px-1 rounded">第1行(正面): 下2, 上2</code> 或 <code class="bg-yarn-100 px-1 rounded">Row 1 (RS): k2, p2</code>），點擊套用即可反向更新左側圖解！
+                </p>
+                <textarea id="rawPatternTextarea" rows="16" class="w-full flex-1 p-3 text-sm font-mono bg-white border border-yarn-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 leading-relaxed"></textarea>
+                <div class="flex justify-end space-x-2">
+                    <button id="applyTextToChartBtn" type="button" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-sm transition">
+                        🔄 將文字解反向轉換為圖解
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 提示訊息 Toast -->
+    <div id="toastMsg" class="fixed bottom-5 right-5 bg-yarn-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        已複製到剪貼簿
+    </div>
+
+    <script>
+        /**
+         * 針法分類定義 (涵蓋 01-05.pdf 全部 60 種針法記號)
+         */
+        const STITCH_CATEGORIES = [
+            { id: 'all', name: '全部 (60)' },
+            { id: 'basic', name: '基礎・滑浮・扭拉' },
+            { id: 'increase', name: '加針・寄針' },
+            { id: 'decrease', name: '併針減針' },
+            { id: 'cable', name: '交叉麻花' },
+            { id: 'special', name: '橫渡・特殊花樣' }
+        ];
+
+        /**
+         * 完整 60 種棒針針法定義表 (依據 01-05.pdf 編號、名稱、圖示與解說整理)
+         * span: 該記號在網格上橫向佔用的針目格數 (預設為 1，多格記號會自動合併顯示)
+         */
+        const STITCH_DEFS = {
+            // --- 1. 基礎・滑浮・扭拉 ---
+            S01: {
+                num: 1, id: 'S01', category: 'basic', span: 1,
+                name: '下針 (表針)', zh: '下', en: 'k', rs: '下', ws: '上',
+                desc: '右針從內側插入，將線從內側拉出編織。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="4" x2="12" y2="20" stroke-linecap="round"/></svg>`
+            },
+            S02: {
+                num: 2, id: 'S02', category: 'basic', span: 1,
+                name: '上針', zh: '上', en: 'p', rs: '上', ws: '下',
+                desc: '線放前方，棒針從外側插入，將線從外側拉出編織。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12" stroke-linecap="round"/></svg>`
+            },
+            S32: {
+                num: 32, id: 'S32', category: 'basic', span: 1,
+                name: '滑針', zh: '滑', en: 'sl1', rs: '滑', ws: '滑(上)',
+                desc: '織線放在織片背面，不要編織，直接以下針方式移到右邊棒針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 5l6 14 6-14" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            },
+            S33: {
+                num: 33, id: 'S33', category: 'basic', span: 1,
+                name: '滑針 (上針)', zh: '滑(上)', en: 'sl1p', rs: '滑(上)', ws: '滑',
+                desc: '織線放在織片前面，不要編織，直接以上針方式移到右邊棒針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 5l6 12 6-12" stroke-linecap="round" stroke-linejoin="round"/><line x1="6" y1="19.5" x2="18" y2="19.5" stroke-linecap="round"/></svg>`
+            },
+            S34: {
+                num: 34, id: 'S34', category: 'basic', span: 1,
+                name: '浮針', zh: '浮', en: 'sl1 wyif', rs: '浮', ws: '浮(上)',
+                desc: '織線放在織片前面（渡線在正面），不編織直接移到右邊棒針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 5l6 14 6-14" stroke-linecap="round" stroke-linejoin="round"/><line x1="5" y1="11" x2="19" y2="11" stroke-linecap="round"/></svg>`
+            },
+            S35: {
+                num: 35, id: 'S35', category: 'basic', span: 1,
+                name: '浮針 (上針)', zh: '浮(上)', en: 'sl1p wyib', rs: '浮(上)', ws: '浮',
+                desc: '織線放在織片背面，不編織直接以上針方式移到右邊棒針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 5l6 12 6-12" stroke-linecap="round" stroke-linejoin="round"/><line x1="5" y1="11" x2="19" y2="11" stroke-linecap="round"/><line x1="6" y1="19.5" x2="18" y2="19.5" stroke-linecap="round"/></svg>`
+            },
+            S36: {
+                num: 36, id: 'S36', category: 'basic', span: 1,
+                name: '拉上針', zh: '拉上針', en: 'k1b', rs: '拉上針', ws: '拉上針(上)',
+                desc: '第1層掛上線並滑針，第2層重複，第3層連同掛線一起編織下針（英國羅紋常用）。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 19V10a5 5 0 0110 0v9" stroke-linecap="round"/></svg>`
+            },
+            S37: {
+                num: 37, id: 'S37', category: 'basic', span: 1,
+                name: '拉上針 (上針)', zh: '拉上針(上)', en: 'p1b', rs: '拉上針(上)', ws: '拉上針',
+                desc: '拉上針的上針織法：連同掛線一起編織上針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17V9.5a5 5 0 0110 0V17" stroke-linecap="round"/><line x1="6" y1="19.5" x2="18" y2="19.5" stroke-linecap="round"/></svg>`
+            },
+            S38: {
+                num: 38, id: 'S38', category: 'basic', span: 1,
+                name: '扭針', zh: '扭下', en: 'ktbl', rs: '扭下', ws: '扭上',
+                desc: '扭針是根部交叉，由針目後方（後線圈）入針編織下針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 19C14 19 16 14 16 10a4 4 0 00-8 0c0 4 2 9 10 9" stroke-linecap="round"/></svg>`
+            },
+            S39: {
+                num: 39, id: 'S39', category: 'basic', span: 1,
+                name: '扭針 (上針)', zh: '扭上', en: 'ptbl', rs: '扭上', ws: '扭下',
+                desc: '上針的扭針織法，由後線圈入針編織上針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 17C14 17 16 12.5 16 9a4 4 0 00-8 0c0 3.5 2 8 10 8" stroke-linecap="round"/><line x1="6" y1="20" x2="18" y2="20" stroke-linecap="round"/></svg>`
+            },
+            S40: {
+                num: 40, id: 'S40', category: 'basic', span: 1,
+                name: '扭曲拉上針', zh: '扭拉上針', en: 'k1b-tbl', rs: '扭拉上針', ws: '扭拉上針',
+                desc: '結合扭針與拉上針，形成立體扭曲的長針目。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M7 19v-7a5 5 0 0110 0v7" stroke-linecap="round"/><circle cx="12" cy="7.5" r="2.5"/></svg>`
+            },
+            S41: {
+                num: 41, id: 'S41', category: 'basic', span: 1,
+                name: '捲針', zh: '捲針', en: 'wrap', rs: '捲針', ws: '捲針',
+                desc: '捲線後掛上棒針編織的特殊立體針目。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6c-3 4-3 12 2 12s5-8 2-12c-3 4-3 12 2 12s5-8 2-12" stroke-linecap="round"/></svg>`
+            },
+
+            // --- 2. 加針・寄針 ---
+            S03: {
+                num: 3, id: 'S03', category: 'increase', span: 1,
+                name: '空針 (掛針)', zh: '掛', en: 'yo', rs: '掛', ws: '掛',
+                desc: '將線由下往上掛在右棒針上加出一針，下一行織出鏤空孔洞。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5.5"/></svg>`
+            },
+            S14: {
+                num: 14, id: 'S14', category: 'increase', span: 1,
+                name: '右寄針', zh: '右寄', en: 'k(right)', rs: '右寄', ws: '右寄(上)',
+                desc: '直接編織下針，因旁邊有掛針或併針而使針目向右傾斜。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="18" x2="18" y2="6" stroke-linecap="round"/></svg>`
+            },
+            S15: {
+                num: 15, id: 'S15', category: 'increase', span: 1,
+                name: '右寄針 (上針)', zh: '右寄(上)', en: 'p(right)', rs: '右寄(上)', ws: '右寄',
+                desc: '直接編織上針，針目視覺上向右傾斜。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="17" x2="18" y2="6" stroke-linecap="round"/><line x1="11" y1="19" x2="18" y2="19" stroke-linecap="round"/></svg>`
+            },
+            S16: {
+                num: 16, id: 'S16', category: 'increase', span: 1,
+                name: '左寄針', zh: '左寄', en: 'k(left)', rs: '左寄', ws: '左寄(上)',
+                desc: '直接編織下針，因旁邊有掛針或併針而使針目向左傾斜。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="18" x2="6" y2="6" stroke-linecap="round"/></svg>`
+            },
+            S17: {
+                num: 17, id: 'S17', category: 'increase', span: 1,
+                name: '左寄針 (上針)', zh: '左寄(上)', en: 'p(left)', rs: '左寄(上)', ws: '左寄',
+                desc: '直接編織上針，針目視覺上向左傾斜。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="17" x2="6" y2="6" stroke-linecap="round"/><line x1="6" y1="19" x2="13" y2="19" stroke-linecap="round"/></svg>`
+            },
+            S18: {
+                num: 18, id: 'S18', category: 'increase', span: 2,
+                name: '右加針', zh: '右加針', en: 'm1R', rs: '右加針', ws: '右加針(上)',
+                desc: '挑起前一層右針孔下方渡線掛在左針上，編織下針加出1針（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19" stroke-linecap="round"/><line x1="12" y1="14" x2="38" y2="6" stroke-linecap="round"/></svg>`
+            },
+            S19: {
+                num: 19, id: 'S19', category: 'increase', span: 2,
+                name: '右加針 (上針)', zh: '右加針(上)', en: 'm1Rp', rs: '右加針(上)', ws: '右加針',
+                desc: '挑起前一層針孔掛在左針上，編織上針完成右加針（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="17" stroke-linecap="round"/><line x1="12" y1="13" x2="38" y2="6" stroke-linecap="round"/><line x1="7" y1="19.5" x2="17" y2="19.5" stroke-linecap="round"/></svg>`
+            },
+            S20: {
+                num: 20, id: 'S20', category: 'increase', span: 2,
+                name: '左加針', zh: '左加針', en: 'm1L', rs: '左加針', ws: '左加針(上)',
+                desc: '先編織原本針目，再挑起前一層針孔掛在左針上編下針加出1針（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="36" y1="5" x2="36" y2="19" stroke-linecap="round"/><line x1="36" y1="14" x2="10" y2="6" stroke-linecap="round"/></svg>`
+            },
+            S21: {
+                num: 21, id: 'S21', category: 'increase', span: 2,
+                name: '左加針 (上針)', zh: '左加針(上)', en: 'm1Lp', rs: '左加針(上)', ws: '左加針',
+                desc: '左加針的上針織法（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="36" y1="5" x2="36" y2="17" stroke-linecap="round"/><line x1="36" y1="13" x2="10" y2="6" stroke-linecap="round"/><line x1="31" y1="19.5" x2="41" y2="19.5" stroke-linecap="round"/></svg>`
+            },
+            S22: {
+                num: 22, id: 'S22', category: 'increase', span: 3,
+                name: '編出加針 (1針變3針)', zh: '編出加3', en: 'inc1to3', rs: '編出加3', ws: '編出加3',
+                desc: '從同一針目中編出3針（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="8,11 36,18 64,11" stroke-linecap="round" stroke-linejoin="round"/><text x="36" y="13" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor" stroke="none">3</text></svg>`
+            },
+            S23: {
+                num: 23, id: 'S23', category: 'increase', span: 3,
+                name: '編出加針 (下、掛、下)', zh: '編出(下掛下)', en: '(k1,yo,k1)', rs: '編出(下掛下)', ws: '編出(上掛上)',
+                desc: '同一針目中依序編出：下針、掛針、下針，1針變3針（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6,12 36,19 66,12" stroke-linecap="round"/><line x1="14" y1="4" x2="14" y2="12"/><circle cx="36" cy="9" r="4"/><line x1="58" y1="4" x2="58" y2="12"/></svg>`
+            },
+            S24: {
+                num: 24, id: 'S24', category: 'increase', span: 3,
+                name: '編出加針 (上、掛、上)', zh: '編出(上掛上)', en: '(p1,yo,p1)', rs: '編出(上掛上)', ws: '編出(下掛下)',
+                desc: '同一針目中依序編出：上針、掛針、上針，1針變3針（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6,12 36,19 66,12" stroke-linecap="round"/><line x1="9" y1="8" x2="19" y2="8"/><circle cx="36" cy="9" r="4"/><line x1="53" y1="8" x2="63" y2="8"/></svg>`
+            },
+            S25: {
+                num: 25, id: 'S25', category: 'increase', span: 3,
+                name: '編出加針 (下、上、下)', zh: '編出(下上下)', en: '(k1,p1,k1)', rs: '編出(下上下)', ws: '編出(上下上)',
+                desc: '同一針目中依序編出：下針、上針、下針，1針變3針（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6,12 36,19 66,12" stroke-linecap="round"/><line x1="14" y1="4" x2="14" y2="12"/><line x1="31" y1="8" x2="41" y2="8"/><line x1="58" y1="4" x2="58" y2="12"/></svg>`
+            },
+
+            // --- 3. 併針減針 ---
+            S04: {
+                num: 4, id: 'S04', category: 'decrease', span: 1,
+                name: '右上兩針併一針', zh: '右上2併1', en: 'k2tog', rs: '右上2併1', ws: '上2併1',
+                desc: '第一針不打滑到右棒針，打第二針下針，再把第一針套蓋收進來（向右傾斜）。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="19" x2="18" y2="5" stroke-linecap="round"/><line x1="12" y1="12" x2="18" y2="19" stroke-linecap="round"/></svg>`
+            },
+            S05: {
+                num: 5, id: 'S05', category: 'decrease', span: 1,
+                name: '右上兩針併一針 (上針)', zh: '右上2併1(上)', en: 'p2tog', rs: '右上2併1(上)', ws: '右上2併1',
+                desc: '以上針方式編織的右上兩針併一針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="17" x2="18" y2="5" stroke-linecap="round"/><line x1="12" y1="11" x2="18" y2="17" stroke-linecap="round"/><line x1="8" y1="19.5" x2="16" y2="19.5" stroke-linecap="round"/></svg>`
+            },
+            S06: {
+                num: 6, id: 'S06', category: 'decrease', span: 1,
+                name: '左上兩針併一針', zh: '左上2併1', en: 'ssk', rs: '左上2併1', ws: '上扭2併1',
+                desc: '右針從左插入兩針，直接以下針方式兩針一起打成一針（向左傾斜）。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="19" x2="6" y2="5" stroke-linecap="round"/><line x1="12" y1="12" x2="6" y2="19" stroke-linecap="round"/></svg>`
+            },
+            S07: {
+                num: 7, id: 'S07', category: 'decrease', span: 1,
+                name: '左上兩針併一針 (上針)', zh: '左上2併1(上)', en: 'ssp', rs: '左上2併1(上)', ws: '左上2併1',
+                desc: '以上針方式編織的左上兩針併一針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="17" x2="6" y2="5" stroke-linecap="round"/><line x1="12" y1="11" x2="6" y2="17" stroke-linecap="round"/><line x1="8" y1="19.5" x2="16" y2="19.5" stroke-linecap="round"/></svg>`
+            },
+            S08: {
+                num: 8, id: 'S08', category: 'decrease', span: 1,
+                name: '中上三針併一針', zh: '中上3併1', en: 'cdd', rs: '中上3併1', ws: '中上3併1(上)',
+                desc: '第1、2針用下針方式滑到右棒針，第3針打下針，再把第1、2針一起套蓋收進來。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19" stroke-linecap="round"/><line x1="12" y1="12" x2="6" y2="19" stroke-linecap="round"/><line x1="12" y1="12" x2="18" y2="19" stroke-linecap="round"/></svg>`
+            },
+            S09: {
+                num: 9, id: 'S09', category: 'decrease', span: 1,
+                name: '中上三針併一針 (上針)', zh: '中上3併1(上)', en: 'cddp', rs: '中上3併1(上)', ws: '中上3併1',
+                desc: '以上針方式編織的中上三針併一針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="17" stroke-linecap="round"/><line x1="12" y1="11" x2="6" y2="17" stroke-linecap="round"/><line x1="12" y1="11" x2="18" y2="17" stroke-linecap="round"/><line x1="7" y1="19.5" x2="17" y2="19.5" stroke-linecap="round"/></svg>`
+            },
+            S10: {
+                num: 10, id: 'S10', category: 'decrease', span: 1,
+                name: '右上三針併一針', zh: '右上3併1', en: 'k3tog-R', rs: '右上3併1', ws: '右上3併1(上)',
+                desc: '第1針用下針方式取於右棒針，第2、3針打成一針下針，再把第1針套蓋收進來。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="6" y1="18" x2="18" y2="5" stroke-linecap="round"/><line x1="12" y1="11" x2="12" y2="19" stroke-linecap="round"/><line x1="12" y1="11" x2="18" y2="18" stroke-linecap="round"/></svg>`
+            },
+            S11: {
+                num: 11, id: 'S11', category: 'decrease', span: 1,
+                name: '右上三針併一針 (上針)', zh: '右上3併1(上)', en: 'p3tog-R', rs: '右上3併1(上)', ws: '右上3併1',
+                desc: '以上針方式編織的右上三針併一針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="6" y1="16" x2="18" y2="5" stroke-linecap="round"/><line x1="12" y1="10" x2="12" y2="17" stroke-linecap="round"/><line x1="12" y1="10" x2="18" y2="16" stroke-linecap="round"/><line x1="7" y1="19.5" x2="17" y2="19.5" stroke-linecap="round"/></svg>`
+            },
+            S12: {
+                num: 12, id: 'S12', category: 'decrease', span: 1,
+                name: '左上三針併一針', zh: '左上3併1', en: 'k3tog-L', rs: '左上3併1', ws: '左上3併1(上)',
+                desc: '第1、2、3針以下針方式一起打成一針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="18" y1="18" x2="6" y2="5" stroke-linecap="round"/><line x1="12" y1="11" x2="12" y2="19" stroke-linecap="round"/><line x1="12" y1="11" x2="6" y2="18" stroke-linecap="round"/></svg>`
+            },
+            S13: {
+                num: 13, id: 'S13', category: 'decrease', span: 1,
+                name: '左上三針併一針 (上針)', zh: '左上3併1(上)', en: 'p3tog-L', rs: '左上3併1(上)', ws: '左上3併1',
+                desc: '以上針方式編織的左上三針併一針。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="18" y1="16" x2="6" y2="5" stroke-linecap="round"/><line x1="12" y1="10" x2="12" y2="17" stroke-linecap="round"/><line x1="12" y1="10" x2="6" y2="16" stroke-linecap="round"/><line x1="7" y1="19.5" x2="17" y2="19.5" stroke-linecap="round"/></svg>`
+            },
+            S56: {
+                num: 56, id: 'S56', category: 'decrease', span: 1,
+                name: '右上五針一起 (5併1)', zh: '右上5併1', en: 'k5tog-R', rs: '右上5併1', ws: '右上5併1',
+                desc: '將1、2、3、4針移到右邊棒針，第5針織下針，再將1、2、3、4針套蓋收進來。',
+                svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="18" x2="18" y2="5" stroke-linecap="round"/><line x1="12" y1="11" x2="9" y2="19"/><line x1="12" y1="11" x2="12" y2="19"/><line x1="12" y1="11" x2="15" y2="19"/><line x1="12" y1="11" x2="19" y2="18"/></svg>`
+            },
+
+            // --- 4. 交叉麻花 ---
+            S26: {
+                num: 26, id: 'S26', category: 'cable', span: 2,
+                name: '右上一針交叉', zh: '右上1交叉', en: '1/1 RC', rs: '右上1交叉', ws: '右上1交叉',
+                desc: '第1針放到織片前面，先打第2針下針，再打第1針下針（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="10" y1="19" x2="38" y2="5" stroke-linecap="round"/><line x1="10" y1="5" x2="20" y2="10"/><line x1="28" y1="14" x2="38" y2="19"/></svg>`
+            },
+            S27: {
+                num: 27, id: 'S27', category: 'cable', span: 2,
+                name: '右上一針交叉 (上針)', zh: '右上1交叉(上)', en: '1/1 RPC', rs: '右上1交叉(上)', ws: '右上1交叉(上)',
+                desc: '第1針放前面打下針，第2針放後面打上針的右上一針交叉（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="10" y1="18" x2="38" y2="5" stroke-linecap="round"/><line x1="10" y1="5" x2="20" y2="10"/><line x1="28" y1="14" x2="38" y2="18"/><line x1="10" y1="20" x2="18" y2="20"/></svg>`
+            },
+            S28: {
+                num: 28, id: 'S28', category: 'cable', span: 2,
+                name: '左上一針交叉', zh: '左上1交叉', en: '1/1 LC', rs: '左上1交叉', ws: '左上1交叉',
+                desc: '第1針放到織片後面，先打第2針下針，再打第1針下針（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="38" y1="19" x2="10" y2="5" stroke-linecap="round"/><line x1="38" y1="5" x2="28" y2="10"/><line x1="20" y1="14" x2="10" y2="19"/></svg>`
+            },
+            S29: {
+                num: 29, id: 'S29', category: 'cable', span: 2,
+                name: '左上一針交叉 (上針)', zh: '左上1交叉(上)', en: '1/1 LPC', rs: '左上1交叉(上)', ws: '左上1交叉(上)',
+                desc: '第1針放後面打上針，第2針放前面打下針的左上一針交叉（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="38" y1="18" x2="10" y2="5" stroke-linecap="round"/><line x1="38" y1="5" x2="28" y2="10"/><line x1="20" y1="14" x2="10" y2="18"/><line x1="30" y1="20" x2="38" y2="20"/></svg>`
+            },
+            S30: {
+                num: 30, id: 'S30', category: 'cable', span: 2,
+                name: '過右針交叉 (扭交叉)', zh: '過右針交叉', en: '1/1 RC-tbl', rs: '過右針交叉', ws: '過右針交叉',
+                desc: '右針通過左針後方先編左針孔，再編右針孔，形成扭轉交叉（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M10 19L34 7c3-1.5 5 1 2 4l-4 3" stroke-linecap="round"/><line x1="10" y1="5" x2="20" y2="10"/><line x1="28" y1="14" x2="38" y2="19"/></svg>`
+            },
+            S31: {
+                num: 31, id: 'S31', category: 'cable', span: 2,
+                name: '過左針交叉 (扭交叉)', zh: '過左針交叉', en: '1/1 LC-tbl', rs: '過左針交叉', ws: '過左針交叉',
+                desc: '改變針孔方向後交叉編織的左向扭交叉（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M38 19L14 7c-3-1.5-5 1-2 4l4 3" stroke-linecap="round"/><line x1="38" y1="5" x2="28" y2="10"/><line x1="20" y1="14" x2="10" y2="19"/></svg>`
+            },
+            S42: {
+                num: 42, id: 'S42', category: 'cable', span: 4,
+                name: '右上二針交叉 (2×2)', zh: '右上2交叉', en: '2/2 RC', rs: '右上2交叉', ws: '右上2交叉',
+                desc: '第1、2針用麻花針放織片前面，先打第3、4針，再放回打第1、2針（佔4格寬）。',
+                svg: `<svg class="w-16 h-5" viewBox="0 0 96 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="19" x2="62" y2="5"/><line x1="34" y1="19" x2="86" y2="5"/><line x1="10" y1="5" x2="26" y2="9"/><line x1="70" y1="15" x2="86" y2="19"/></svg>`
+            },
+            S43: {
+                num: 43, id: 'S43', category: 'cable', span: 4,
+                name: '左上二針交叉 (2×2)', zh: '左上2交叉', en: '2/2 LC', rs: '左上2交叉', ws: '左上2交叉',
+                desc: '第1、2針用麻花針放織片後面，先打第3、4針，再放回打第1、2針（佔4格寬）。',
+                svg: `<svg class="w-16 h-5" viewBox="0 0 96 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="86" y1="19" x2="34" y2="5"/><line x1="62" y1="19" x2="10" y2="5"/><line x1="86" y1="5" x2="70" y2="9"/><line x1="26" y1="15" x2="10" y2="19"/></svg>`
+            },
+            S57: {
+                num: 57, id: 'S57', category: 'cable', span: 6,
+                name: '右上三針交叉 (3×3)', zh: '右上3交叉', en: '3/3 RC', rs: '右上3交叉', ws: '右上3交叉',
+                desc: '第1~3針用麻花針放織片前面，先打第4~6針，再放回打第1~3針（佔6格寬）。',
+                svg: `<svg class="w-20 h-5" viewBox="0 0 120 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="8" y1="19" x2="72" y2="5"/><line x1="28" y1="19" x2="92" y2="5"/><line x1="48" y1="19" x2="112" y2="5"/><line x1="8" y1="5" x2="32" y2="10"/><line x1="88" y1="14" x2="112" y2="19"/></svg>`
+            },
+            S58: {
+                num: 58, id: 'S58', category: 'cable', span: 6,
+                name: '左上三針交叉 (3×3)', zh: '左上3交叉', en: '3/3 LC', rs: '左上3交叉', ws: '左上3交叉',
+                desc: '第1~3針用麻花針放織片後面，先打第4~6針，再放回打第1~3針（佔6格寬）。',
+                svg: `<svg class="w-20 h-5" viewBox="0 0 120 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="112" y1="19" x2="48" y2="5"/><line x1="92" y1="19" x2="28" y2="5"/><line x1="72" y1="19" x2="8" y2="5"/><line x1="112" y1="5" x2="88" y2="10"/><line x1="32" y1="14" x2="8" y2="19"/></svg>`
+            },
+            S59: {
+                num: 59, id: 'S59', category: 'cable', span: 8,
+                name: '右上四針交叉 (4×4)', zh: '右上4交叉', en: '4/4 RC', rs: '右上4交叉', ws: '右上4交叉',
+                desc: '第1~4針用麻花針放織片前面，先打第5~8針，再放回打第1~4針（佔8格寬）。',
+                svg: `<svg class="w-24 h-5" viewBox="0 0 144 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="8" y1="19" x2="82" y2="5"/><line x1="26" y1="19" x2="100" y2="5"/><line x1="44" y1="19" x2="118" y2="5"/><line x1="62" y1="19" x2="136" y2="5"/><line x1="8" y1="5" x2="36" y2="10"/><line x1="108" y1="14" x2="136" y2="19"/></svg>`
+            },
+            S60: {
+                num: 60, id: 'S60', category: 'cable', span: 8,
+                name: '左上四針交叉 (4×4)', zh: '左上4交叉', en: '4/4 LC', rs: '左上4交叉', ws: '左上4交叉',
+                desc: '第1~4針用麻花針放織片後面，先打第5~8針，再放回打第1~4針（佔8格寬）。',
+                svg: `<svg class="w-24 h-5" viewBox="0 0 144 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="136" y1="19" x2="62" y2="5"/><line x1="118" y1="19" x2="44" y2="5"/><line x1="100" y1="19" x2="26" y2="5"/><line x1="82" y1="19" x2="8" y2="5"/><line x1="136" y1="5" x2="108" y2="10"/><line x1="36" y1="14" x2="8" y2="19"/></svg>`
+            },
+
+            // --- 5. 橫渡・特殊花樣 (44~55) ---
+            S44: {
+                num: 44, id: 'S44', category: 'special', span: 3,
+                name: '右橫渡包線 (3針)', zh: '右包線3', en: 'wrap3-R', rs: '右包線3', ws: '右包線3',
+                desc: '記號 44：從右側繞線橫渡包覆3針下針（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="4" x2="12" y2="14"/><line x1="36" y1="4" x2="36" y2="14"/><line x1="60" y1="4" x2="60" y2="14"/><path d="M4 18h56a5 5 0 000-10" stroke-linecap="round"/></svg>`
+            },
+            S45: {
+                num: 45, id: 'S45', category: 'special', span: 3,
+                name: '左橫渡包線 (3針)', zh: '左包線3', en: 'wrap3-L', rs: '左包線3', ws: '左包線3',
+                desc: '記號 45：從左側繞線橫渡包覆3針下針（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="4" x2="12" y2="14"/><line x1="36" y1="4" x2="36" y2="14"/><line x1="60" y1="4" x2="60" y2="14"/><path d="M68 18H12a5 5 0 010-10" stroke-linecap="round"/></svg>`
+            },
+            S46: {
+                num: 46, id: 'S46', category: 'special', span: 2,
+                name: '雙層右上交叉收針', zh: '花樣46', en: 'pat46', rs: '花樣46', ws: '花樣46',
+                desc: '記號 46：多層組合交叉併針花樣記號（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="19" x2="36" y2="5"/><line x1="36" y1="19" x2="24" y2="12"/><line x1="14" y1="5" x2="21" y2="9"/></svg>`
+            },
+            S47: {
+                num: 47, id: 'S47', category: 'special', span: 2,
+                name: '雙層左上交叉收針', zh: '花樣47', en: 'pat47', rs: '花樣47', ws: '花樣47',
+                desc: '記號 47：多層組合左向交叉併針花樣記號（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="36" y1="19" x2="12" y2="5"/><line x1="12" y1="19" x2="24" y2="12"/><line x1="34" y1="5" x2="27" y2="9"/></svg>`
+            },
+            S48: {
+                num: 48, id: 'S48', category: 'special', span: 3,
+                name: '雙側對向併針夾下針', zh: '對併夾下', en: 'ssk,k1,k2tog', rs: '對併夾下', ws: '對併夾上',
+                desc: '記號 48：左右兩側向中間併針，中間夾1針下針（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6,7 22,12 6,17"/><line x1="36" y1="5" x2="36" y2="19"/><polyline points="66,7 50,12 66,17"/></svg>`
+            },
+            S49: {
+                num: 49, id: 'S49', category: 'special', span: 3,
+                name: '雙側對向併針夾上針', zh: '對併夾上', en: 'ssk,p1,k2tog', rs: '對併夾上', ws: '對併夾下',
+                desc: '記號 49：左右兩側向中間併針，中間夾1針上針（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6,7 22,12 6,17"/><line x1="28" y1="12" x2="44" y2="12"/><polyline points="66,7 50,12 66,17"/></svg>`
+            },
+            S50: {
+                num: 50, id: 'S50', category: 'special', span: 3,
+                name: '左包線接左上併針', zh: '花樣50', en: 'pat50', rs: '花樣50', ws: '花樣50',
+                desc: '記號 50：下方左包線3針上方接左上併針與下針（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="14" x2="8" y2="4"/><line x1="12" y1="9" x2="8" y2="14"/><line x1="36" y1="4" x2="36" y2="14"/><line x1="60" y1="4" x2="60" y2="14"/><path d="M68 18H12a4 4 0 010-8"/></svg>`
+            },
+            S51: {
+                num: 51, id: 'S51', category: 'special', span: 3,
+                name: '右包線接右上併針', zh: '花樣51', en: 'pat51', rs: '花樣51', ws: '花樣51',
+                desc: '記號 51：下方右包線3針上方接下針與右上併針（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="4" x2="12" y2="14"/><line x1="36" y1="4" x2="36" y2="14"/><line x1="54" y1="14" x2="64" y2="4"/><line x1="60" y1="9" x2="64" y2="14"/><path d="M4 18h56a4 4 0 000-8"/></svg>`
+            },
+            S52: {
+                num: 52, id: 'S52', category: 'special', span: 2,
+                name: '雙向捲線束針 (右起)', zh: '束針52', en: 'gather-R', rs: '束針52', ws: '束針52',
+                desc: '記號 52：兩針下針以雙向繞線束起（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="14" y1="5" x2="14" y2="15"/><line x1="34" y1="5" x2="34" y2="15"/><path d="M10 8a5 5 0 000 10h28a5 5 0 000-10"/><line x1="18" y1="11" x2="30" y2="11"/></svg>`
+            },
+            S53: {
+                num: 53, id: 'S53', category: 'special', span: 2,
+                name: '雙向捲線束針 (左起)', zh: '束針53', en: 'gather-L', rs: '束針53', ws: '束針53',
+                desc: '記號 53：兩針下針以反向雙向繞線束起（佔2格寬）。',
+                svg: `<svg class="w-10 h-5" viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="14" y1="5" x2="14" y2="15"/><line x1="34" y1="5" x2="34" y2="15"/><path d="M38 8a5 5 0 010 10H10a5 5 0 010-10"/><line x1="18" y1="11" x2="30" y2="11"/></svg>`
+            },
+            S54: {
+                num: 54, id: 'S54', category: 'special', span: 3,
+                name: '三針橫渡夾空針 (右)', zh: '橫渡掛54', en: 'wrap-yo-R', rs: '橫渡掛54', ws: '橫渡掛54',
+                desc: '記號 54：下針、掛針、下針並以橫渡線束起（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="17"/><circle cx="36" cy="11" r="4.5"/><line x1="60" y1="5" x2="60" y2="17"/><path d="M12 18h48a4 4 0 000-8"/><line x1="16" y1="11" x2="28" y2="11"/><line x1="44" y1="11" x2="56" y2="11"/></svg>`
+            },
+            S55: {
+                num: 55, id: 'S55', category: 'special', span: 3,
+                name: '三針橫渡夾空針 (左)', zh: '橫渡掛55', en: 'wrap-yo-L', rs: '橫渡掛55', ws: '橫渡掛55',
+                desc: '記號 55：下針、掛針、下針並以左向橫渡線束起（佔3格寬）。',
+                svg: `<svg class="w-14 h-5" viewBox="0 0 72 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="17"/><circle cx="36" cy="11" r="4.5"/><line x1="60" y1="5" x2="60" y2="17"/><path d="M60 18H12a4 4 0 010-8"/><line x1="16" y1="11" x2="28" y2="11"/><line x1="44" y1="11" x2="56" y2="11"/></svg>`
+            }
+        };
+
+        // 應用程式全域狀態
+        // 網格單元格式：{ type: 'S01' } 或多格延伸佔位 { type: 'EXT', parentCol: c }
+        const state = {
+            rows: 8,
+            cols: 12,
+            grid: [],
+            selectedCategory: 'all', // 目前篩選的針法分類
+            selectedTool: 'S02',     // 預設畫筆為 2、上針
+            showGuide: true,         // 是否展開針法詳細解說
+            mode: 'flat',            // 'flat' (片織) 或 'round' (圈織)
+            lang: 'zh',              // 'zh' (中文) 或 'en' (英文)
+            compress: true,          // 是否合併連續相同針法
+            isDrawing: false,        // 滑鼠/觸控拖曳繪圖狀態
+            highlightedRow: null,    // 滑鼠懸停強調的行號 (1-based)
+            activeRow: 1,            // 目前編織進度鎖定的行號 (1-based)
+            highlightEnabled: true,  // 是否啟用行高亮顯示
+            focusMode: false,        // 聚光燈模式
+            isRawEditMode: false     // 右側是否為純文字編輯模式
+        };
+
+        // DOM 元素參照
+        const els = {
+            exportTxtBtn: document.getElementById('exportTxtBtn'),
+            importTxtBtn: document.getElementById('importTxtBtn'),
+            importFileInput: document.getElementById('importFileInput'),
+            presetSelect: document.getElementById('presetSelect'),
+            langZhBtn: document.getElementById('langZhBtn'),
+            langEnBtn: document.getElementById('langEnBtn'),
+            mobileTabChart: document.getElementById('mobileTabChart'),
+            mobileTabText: document.getElementById('mobileTabText'),
+            chartPanel: document.getElementById('chartPanel'),
+            textPanel: document.getElementById('textPanel'),
+            modeFlatBtn: document.getElementById('modeFlatBtn'),
+            modeRoundBtn: document.getElementById('modeRoundBtn'),
+            colsInput: document.getElementById('colsInput'),
+            rowsInput: document.getElementById('rowsInput'),
+            resizeBtn: document.getElementById('resizeBtn'),
+            categoryTabs: document.getElementById('categoryTabs'),
+            toggleGuideBtn: document.getElementById('toggleGuideBtn'),
+            stitchGuideBox: document.getElementById('stitchGuideBox'),
+            guideSymbolPreview: document.getElementById('guideSymbolPreview'),
+            guideTitle: document.getElementById('guideTitle'),
+            guideEnBadge: document.getElementById('guideEnBadge'),
+            guideCategoryBadge: document.getElementById('guideCategoryBadge'),
+            guideSpanBadge: document.getElementById('guideSpanBadge'),
+            guideDesc: document.getElementById('guideDesc'),
+            paletteContainer: document.getElementById('paletteContainer'),
+            clearChartBtn: document.getElementById('clearChartBtn'),
+            chartWrapper: document.getElementById('chartWrapper'),
+            prevRowBtn: document.getElementById('prevRowBtn'),
+            nextRowBtn: document.getElementById('nextRowBtn'),
+            sideNextRowBtn: document.getElementById('sideNextRowBtn'),
+            activeRowIndicator: document.getElementById('activeRowIndicator'),
+            toggleFocusModeBtn: document.getElementById('toggleFocusModeBtn'),
+            toggleHighlightBtn: document.getElementById('toggleHighlightBtn'),
+            directionHint: document.getElementById('directionHint'),
+            compressCheckbox: document.getElementById('compressCheckbox'),
+            toggleTextEditBtn: document.getElementById('toggleTextEditBtn'),
+            copyTextBtn: document.getElementById('copyTextBtn'),
+            structuredView: document.getElementById('structuredView'),
+            rawEditorView: document.getElementById('rawEditorView'),
+            rawPatternTextarea: document.getElementById('rawPatternTextarea'),
+            applyTextToChartBtn: document.getElementById('applyTextToChartBtn'),
+            toastMsg: document.getElementById('toastMsg')
+        };
+
+        // 瀏覽器本地儲存的 Key 名稱
+        const STORAGE_KEY = 'knitting_pattern_converter_v1';
+
+        /**
+         * 自動將目前織圖與進度儲存至瀏覽器 localStorage
+         */
+        function saveToStorage() {
+            try {
+                const payload = {
+                    rows: state.rows,
+                    cols: state.cols,
+                    grid: state.grid,
+                    mode: state.mode,
+                    lang: state.lang,
+                    compress: state.compress,
+                    activeRow: state.activeRow,
+                    highlightEnabled: state.highlightEnabled,
+                    focusMode: state.focusMode
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch (e) {
+                console.warn('無法自動儲存至瀏覽器:', e);
+            }
+        }
+
+        /**
+         * 從瀏覽器 localStorage 讀取上次保存的織圖與進度
+         */
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                const data = JSON.parse(raw);
+                if (!data || !Array.isArray(data.grid) || data.grid.length === 0) return false;
+
+                state.rows = data.rows || data.grid.length;
+                state.cols = data.cols || data.grid[0].length;
+                state.grid = data.grid;
+                state.mode = data.mode || 'flat';
+                state.lang = data.lang || 'zh';
+                state.compress = data.compress !== undefined ? data.compress : true;
+                state.activeRow = Math.min(state.rows, Math.max(1, data.activeRow || 1));
+                state.highlightEnabled = data.highlightEnabled !== undefined ? data.highlightEnabled : true;
+                state.focusMode = data.focusMode || false;
+
+                // 同步更新介面控制項外觀
+                els.rowsInput.value = state.rows;
+                els.colsInput.value = state.cols;
+                els.compressCheckbox.checked = state.compress;
+                els.presetSelect.value = 'custom';
+
+                if (state.mode === 'round') {
+                    els.modeRoundBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-amber-700 shadow-sm transition';
+                    els.modeFlatBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition';
+                    els.directionHint.textContent = '圈織提示：每一行皆為正面視角，統一由右往左 ← 編織';
+                } else {
+                    els.modeFlatBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-amber-700 shadow-sm transition';
+                    els.modeRoundBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition';
+                    els.directionHint.textContent = '片織提示：奇數行 ← (正面)，偶數行 → (反面自動反轉針法)';
+                }
+
+                if (state.lang === 'en') {
+                    els.langEnBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-yarn-900 shadow-sm transition';
+                    els.langZhBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition';
+                }
+
+                return true;
+            } catch (e) {
+                console.warn('讀取瀏覽器紀錄失敗:', e);
+                return false;
+            }
+        }
+
+        /**
+         * 匯出目前織圖與行進度為純文字 TXT 檔案
+         */
+        function exportBackupFile() {
+            const patternLines = generatePatternRows().map(r => r.fullLine).join('\n');
+            const modeLabel = state.mode === 'round' ? '圈織' : '片織';
+            const content = [
+                `# 棒針圖解與文字解備份 (${new Date().toISOString().slice(0, 10)})`,
+                `# 編織方式: ${modeLabel}`,
+                `# 目前進度: 第 ${state.activeRow} 行`,
+                `----------------------------------------`,
+                patternLines
+            ].join('\n');
+
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `棒針織圖_${new Date().toISOString().slice(0, 10)}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('已下載 TXT 織圖與進度檔！');
+        }
+
+        /**
+         * 匯入 TXT 純文字檔案還原織圖與進度
+         */
+        function importBackupFile(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const text = e.target.result || '';
+                    const lines = text.split(/\r?\n/);
+
+                    let parsedMode = state.mode;
+                    let parsedActiveRow = 1;
+                    const patternLines = [];
+
+                    lines.forEach(line => {
+                        const trimmed = line.trim();
+                        if (!trimmed || trimmed.startsWith('---')) return;
+
+                        if (trimmed.startsWith('#')) {
+                            if (trimmed.includes('圈織')) parsedMode = 'round';
+                            else if (trimmed.includes('片織')) parsedMode = 'flat';
+
+                            const rowMatch = trimmed.match(/目前進度\s*[:：]\s*第?\s*(\d+)/);
+                            if (rowMatch) {
+                                parsedActiveRow = parseInt(rowMatch[1], 10);
+                            }
+                        } else {
+                            patternLines.push(trimmed);
+                        }
+                    });
+
+                    if (patternLines.length === 0) {
+                        showToast('TXT 檔案內找不到有效的織圖文字！');
+                        return;
+                    }
+
+                    // 套用編織方式
+                    state.mode = parsedMode;
+                    if (state.mode === 'round') {
+                        els.modeRoundBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-amber-700 shadow-sm transition';
+                        els.modeFlatBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition';
+                        els.directionHint.textContent = '圈織提示：每一行皆為正面視角，統一由右往左 ← 編織';
+                    } else {
+                        els.modeFlatBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-amber-700 shadow-sm transition';
+                        els.modeRoundBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition';
+                        els.directionHint.textContent = '片織提示：奇數行 ← (正面)，偶數行 → (反面自動反轉針法)';
+                    }
+
+                    // 將文字解填入編輯框並反向轉換為圖解
+                    els.rawPatternTextarea.value = patternLines.join('\n');
+                    parseTextToChart();
+
+                    // 還原當時的編織進度行
+                    setActiveRow(Math.min(state.rows, Math.max(1, parsedActiveRow)));
+                    showToast(`已成功匯入 TXT 織圖並還原至第 ${state.activeRow} 行！`);
+                } catch (err) {
+                    showToast('讀取 TXT 檔案失敗，請確認檔案格式');
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        /**
+         * 初始化應用程式
+         */
+        function init() {
+            renderCategories();
+            renderPalette();
+            updateGuideBox();
+
+            // 優先載入瀏覽器保存的進度；若無紀錄才載入預設範本
+            const hasSaved = loadFromStorage();
+            if (hasSaved) {
+                renderChart();
+                renderTextPattern();
+            } else {
+                loadPreset('seed');
+            }
+            bindEvents();
+        }
+
+        /**
+         * 渲染針法分類標籤列
+         */
+        function renderCategories() {
+            els.categoryTabs.innerHTML = '';
+            STITCH_CATEGORIES.forEach(cat => {
+                const isSelected = state.selectedCategory === cat.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                    isSelected
+                        ? 'bg-yarn-800 text-white shadow-xs'
+                        : 'bg-yarn-100 text-yarn-700 hover:bg-yarn-200'
+                }`;
+                btn.textContent = cat.name;
+                btn.addEventListener('click', () => {
+                    state.selectedCategory = cat.id;
+                    renderCategories();
+                    renderPalette();
+                });
+                els.categoryTabs.appendChild(btn);
+            });
+        }
+
+        /**
+         * 更新目前選中針法的操作解說小卡
+         */
+        function updateGuideBox() {
+            const def = STITCH_DEFS[state.selectedTool] || STITCH_DEFS.S01;
+            const catObj = STITCH_CATEGORIES.find(c => c.id === def.category);
+
+            els.guideSymbolPreview.innerHTML = def.svg;
+            els.guideTitle.textContent = `${def.num}、${def.name}`;
+            els.guideEnBadge.textContent = def.en;
+            els.guideCategoryBadge.textContent = catObj ? catObj.name : '';
+            els.guideSpanBadge.textContent = `佔 ${def.span} 針`;
+            els.guideDesc.textContent = def.desc;
+        }
+
+        /**
+         * 渲染針法畫筆選擇按鈕 (依分類篩選並依照編號 1~60 排序)
+         */
+        function renderPalette() {
+            els.paletteContainer.innerHTML = '';
+            const list = Object.values(STITCH_DEFS)
+                .filter(s => state.selectedCategory === 'all' || s.category === state.selectedCategory)
+                .sort((a, b) => a.num - b.num);
+
+            list.forEach(stitch => {
+                const isSelected = state.selectedTool === stitch.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.title = `${stitch.num}、${stitch.name} [${stitch.en}]：${stitch.desc}`;
+                btn.className = `flex items-center space-x-1.5 px-2 py-1 rounded-lg border text-xs font-medium transition ${
+                    isSelected
+                        ? 'bg-amber-100 border-amber-500 text-amber-900 shadow-xs ring-1 ring-amber-400'
+                        : 'bg-yarn-50 border-yarn-200 text-yarn-800 hover:bg-yarn-100'
+                }`;
+                btn.innerHTML = `
+                    <span class="text-[10px] font-mono text-yarn-500">${stitch.num}.</span>
+                    <span class="text-yarn-900 flex items-center">${stitch.svg}</span>
+                    <span>${stitch.name}</span>
+                    <span class="text-[10px] font-mono px-1 rounded bg-yarn-200/70 text-yarn-700">${stitch.en}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    state.selectedTool = stitch.id;
+                    renderPalette();
+                    updateGuideBox();
+                });
+                els.paletteContainer.appendChild(btn);
+            });
+        }
+
+        /**
+         * 建立預設單一針目格子物件
+         */
+        function makeCell(type = 'S01') {
+            return { type };
+        }
+
+        /**
+         * 安全清除指定格位（若該格屬於某個多格記號，會一併還原該記號佔用的所有格位為下針）
+         */
+        function clearCellGroup(r, c) {
+            const cell = state.grid[r][c];
+            if (!cell) return;
+            let startC = c;
+            if (cell.type === 'EXT') {
+                startC = cell.parentCol;
+            }
+            const rootCell = state.grid[r][startC];
+            const span = (rootCell && STITCH_DEFS[rootCell.type]) ? STITCH_DEFS[rootCell.type].span : 1;
+            for (let i = 0; i < span; i++) {
+                if (startC + i < state.cols) {
+                    state.grid[r][startC + i] = makeCell('S01');
+                }
+            }
+        }
+
+        /**
+         * 將選中針法套用至指定儲存格 (自動處理 1~8 格寬度的記號合併與邊界檢查)
+         */
+        function applyToolToCell(r, c) {
+            const def = STITCH_DEFS[state.selectedTool] || STITCH_DEFS.S01;
+            const span = def.span || 1;
+
+            // 若多格記號超出右側邊界，自動向左對齊放置
+            let targetC = c;
+            if (targetC + span > state.cols) {
+                targetC = Math.max(0, state.cols - span);
+            }
+            if (targetC + span > state.cols) {
+                showToast(`此針法需要 ${span} 針寬度，目前畫布針數不足！`);
+                return;
+            }
+
+            // 檢查是否已經是完全相同的記號
+            const existing = state.grid[r][targetC];
+            if (existing && existing.type === def.id) return;
+
+            // 先釋放目標區間內既有的多格針法
+            for (let i = 0; i < span; i++) {
+                clearCellGroup(r, targetC + i);
+            }
+
+            // 寫入主儲存格與延伸佔位格
+            state.grid[r][targetC] = { type: def.id };
+            for (let i = 1; i < span; i++) {
+                state.grid[r][targetC + i] = { type: 'EXT', parentCol: targetC };
+            }
+
+            els.presetSelect.value = 'custom';
+            renderChart();
+            renderTextPattern();
+            saveToStorage();
+        }
+
+        /**
+         * 載入預設花樣範本
+         */
+        function loadPreset(presetName) {
+            if (presetName === 'seed') {
+                state.rows = 8;
+                state.cols = 12;
+                state.grid = Array.from({ length: state.rows }, (_, r) => {
+                    const rowNum = state.rows - r;
+                    return Array.from({ length: state.cols }, (_, c) => makeCell((rowNum + c) % 2 === 0 ? 'S01' : 'S02'));
+                });
+            } else if (presetName === 'rib2x2') {
+                state.rows = 8;
+                state.cols = 12;
+                state.grid = Array.from({ length: state.rows }, () =>
+                    Array.from({ length: state.cols }, (_, c) => makeCell(Math.floor(c / 2) % 2 === 0 ? 'S01' : 'S02'))
+                );
+            } else if (presetName === 'lace_diamond') {
+                state.rows = 8;
+                state.cols = 11;
+                const g = Array.from({ length: 8 }, () => Array.from({ length: 11 }, () => makeCell('S01')));
+                g[7][4] = makeCell('S04'); g[7][5] = makeCell('S03'); g[7][6] = makeCell('S06');
+                g[5][3] = makeCell('S04'); g[5][4] = makeCell('S03'); g[5][6] = makeCell('S03'); g[5][7] = makeCell('S06');
+                g[3][2] = makeCell('S04'); g[3][3] = makeCell('S03'); g[3][7] = makeCell('S03'); g[3][8] = makeCell('S06');
+                g[1][3] = makeCell('S06'); g[1][4] = makeCell('S03'); g[1][6] = makeCell('S03'); g[1][7] = makeCell('S04');
+                state.grid = g;
+            } else if (presetName === 'stockinette') {
+                state.rows = 8;
+                state.cols = 12;
+                state.grid = Array.from({ length: state.rows }, () => Array.from({ length: state.cols }, () => makeCell('S01')));
+            }
+
+            els.rowsInput.value = state.rows;
+            state.activeRow = 1;
+            renderChart();
+            renderTextPattern();
+            saveToStorage();
+        }
+
+        /**
+         * 調整畫布網格尺寸
+         */
+        function resizeGrid() {
+            const newCols = Math.min(30, Math.max(2, parseInt(els.colsInput.value, 10) || 12));
+            const newRows = Math.min(40, Math.max(2, parseInt(els.rowsInput.value, 10) || 8));
+            els.colsInput.value = newCols;
+            els.rowsInput.value = newRows;
+
+            const newGrid = Array.from({ length: newRows }, (_, newR) => {
+                const rowNum = newRows - newR;
+                const oldR = state.rows - rowNum;
+                const rowArr = Array.from({ length: newCols }, () => makeCell('S01'));
+                if (oldR >= 0 && oldR < state.rows) {
+                    for (let newC = 0; newC < newCols; newC++) {
+                        const stitchFromRight = newCols - 1 - newC;
+                        const oldC = state.cols - 1 - stitchFromRight;
+                        if (oldC >= 0 && oldC < state.cols) {
+                            const oldCell = state.grid[oldR][oldC];
+                            if (oldCell && oldCell.type !== 'EXT') {
+                                const def = STITCH_DEFS[oldCell.type] || STITCH_DEFS.S01;
+                                if (newC + def.span <= newCols) {
+                                    rowArr[newC] = { type: def.id };
+                                    for (let k = 1; k < def.span; k++) {
+                                        rowArr[newC + k] = { type: 'EXT', parentCol: newC };
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                return rowArr;
+            });
+
+            state.rows = newRows;
+            state.cols = newCols;
+            state.grid = newGrid;
+            if (state.activeRow > newRows) state.activeRow = newRows;
+            els.presetSelect.value = 'custom';
+
+            renderChart();
+            renderTextPattern();
+            saveToStorage();
+            showToast(`畫布已調整為 ${newCols} 針 × ${newRows} 行`);
+        }
+
+        /**
+         * 渲染左側棒針圖解網格 (支援多格 colSpan 合併記號)
+         */
+        function renderChart() {
+            const { rows, cols, grid, mode, highlightedRow, activeRow, highlightEnabled, focusMode } = state;
+
+            updateProgressControls();
+
+            const table = document.createElement('table');
+            table.className = 'border-collapse mx-auto';
+
+            for (let r = 0; r < rows; r++) {
+                const rowNum = rows - r;
+                const isOddRow = rowNum % 2 === 1;
+                const isRightSide = mode === 'round' ? true : isOddRow;
+
+                const isActiveRow = highlightEnabled && (activeRow === rowNum);
+                const isHoverRow = highlightedRow === rowNum;
+                const isDimmed = highlightEnabled && focusMode && !isActiveRow && !isHoverRow;
+
+                const tr = document.createElement('tr');
+                tr.className = `transition-all duration-200 ${
+                    isActiveRow
+                        ? 'ring-2 ring-amber-500 relative z-10 shadow-xs'
+                        : (isHoverRow ? 'bg-amber-100/60' : '')
+                } ${isDimmed ? 'opacity-35' : 'opacity-100'}`;
+
+                // 左側行號標示
+                const leftLabel = document.createElement('td');
+                leftLabel.className = 'pr-2 text-right text-xs font-mono w-11 select-none cursor-pointer';
+                leftLabel.title = `點擊鎖定第 ${rowNum} 行`;
+                leftLabel.addEventListener('click', () => setActiveRow(rowNum));
+
+                if (mode === 'flat' && !isOddRow) {
+                    leftLabel.innerHTML = `<span class="inline-flex items-center ${isActiveRow ? 'text-amber-800 bg-amber-200 px-1.5 py-0.5 rounded' : 'text-rose-600'} font-bold">${rowNum}→</span>`;
+                } else {
+                    leftLabel.innerHTML = `<span class="${isActiveRow ? 'text-amber-800 font-bold' : 'text-yarn-300 text-[10px]'}">${rowNum}</span>`;
+                }
+                tr.appendChild(leftLabel);
+
+                // 針目網格儲存格 (處理多格合併)
+                let c = 0;
+                while (c < cols) {
+                    const cell = grid[r][c] || makeCell('S01');
+                    if (cell.type === 'EXT') {
+                        c++;
+                        continue;
+                    }
+
+                    const stitch = STITCH_DEFS[cell.type] || STITCH_DEFS.S01;
+                    const span = Math.min(stitch.span || 1, cols - c);
+
+                    const td = document.createElement('td');
+                    if (span > 1) {
+                        td.colSpan = span;
+                    }
+
+                    let bgClass = (!isRightSide) ? 'bg-yarn-50/90' : 'bg-white';
+                    if (isActiveRow) {
+                        bgClass = 'bg-amber-200/85';
+                    } else if (isHoverRow) {
+                        bgClass = 'bg-amber-100/70';
+                    }
+
+                    td.className = `h-8 sm:h-9 ${span === 1 ? 'w-8 sm:w-9' : ''} border border-yarn-300 text-center align-middle cursor-pointer hover:bg-amber-100 transition-colors ${bgClass}`;
+                    td.title = `第 ${rowNum} 行, 第 ${cols - c} 針：${stitch.num}、${stitch.name} [${stitch.en}]`;
+
+                    const iconDiv = document.createElement('div');
+                    iconDiv.className = 'flex items-center justify-center text-yarn-900 pointer-events-none px-0.5';
+                    iconDiv.innerHTML = stitch.svg;
+                    td.appendChild(iconDiv);
+
+                    const clickCol = c;
+                    td.addEventListener('mousedown', (e) => {
+                        e.preventDefault();
+                        state.isDrawing = true;
+                        applyToolToCell(r, clickCol);
+                    });
+                    td.addEventListener('mouseenter', () => {
+                        if (state.isDrawing) {
+                            applyToolToCell(r, clickCol);
+                        }
+                    });
+
+                    tr.appendChild(td);
+                    c += span;
+                }
+
+                // 右側行號標示
+                const rightLabel = document.createElement('td');
+                rightLabel.className = 'pl-2 text-left text-xs font-mono w-11 select-none cursor-pointer';
+                rightLabel.title = `點擊鎖定第 ${rowNum} 行`;
+                rightLabel.addEventListener('click', () => setActiveRow(rowNum));
+
+                if (isOddRow || mode === 'round') {
+                    rightLabel.innerHTML = `<span class="inline-flex items-center ${isActiveRow ? 'text-amber-900 bg-amber-200 px-1.5 py-0.5 rounded' : 'text-yarn-800'} font-bold">←${rowNum}</span>`;
+                } else {
+                    rightLabel.innerHTML = `<span class="${isActiveRow ? 'text-amber-800 font-bold' : 'text-yarn-300 text-[10px]'}">${rowNum}</span>`;
+                }
+                tr.appendChild(rightLabel);
+
+                table.appendChild(tr);
+            }
+
+            // 底部針號標示
+            const colFooter = document.createElement('tr');
+            colFooter.appendChild(document.createElement('td'));
+            for (let c = 0; c < cols; c++) {
+                const stitchNum = cols - c;
+                const th = document.createElement('td');
+                th.className = 'pt-1.5 text-center text-[10px] font-mono text-yarn-500 select-none';
+                th.textContent = (stitchNum === 1 || stitchNum % 5 === 0 || stitchNum === cols) ? stitchNum : '·';
+                colFooter.appendChild(th);
+            }
+            colFooter.appendChild(document.createElement('td'));
+            table.appendChild(colFooter);
+
+            els.chartWrapper.innerHTML = '';
+            els.chartWrapper.appendChild(table);
+        }
+
+        /**
+         * 設定目前編織進度行並重新渲染
+         */
+        function setActiveRow(rowNum) {
+            state.activeRow = Math.min(state.rows, Math.max(1, rowNum));
+            renderChart();
+            renderTextPattern();
+            saveToStorage();
+            const activeCard = els.structuredView.querySelector(`[data-row="${state.activeRow}"]`);
+            if (activeCard) {
+                activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        /**
+         * 更新進度控制列上的文字與按鈕狀態
+         */
+        function updateProgressControls() {
+            const isOddRow = state.activeRow % 2 === 1;
+            const isRightSide = state.mode === 'round' ? true : isOddRow;
+            const dirArrow = isRightSide ? '← 右至左' : '→ 左至右';
+            els.activeRowIndicator.textContent = `第 ${state.activeRow} / ${state.rows} 行 (${dirArrow})`;
+
+            els.toggleHighlightBtn.textContent = state.highlightEnabled ? '隱藏標記' : '顯示標記';
+            els.toggleFocusModeBtn.textContent = state.focusMode ? '聚光燈: 開' : '聚光燈: 關';
+            els.toggleFocusModeBtn.className = state.focusMode
+                ? 'text-[11px] px-2 py-1 rounded border border-amber-500 bg-amber-600 text-white font-semibold transition'
+                : 'text-[11px] px-2 py-1 rounded border border-yarn-300 bg-yarn-50 hover:bg-yarn-100 text-yarn-700 transition';
+        }
+
+        /**
+         * 根據目前網格與編織模式，生成各行的文字解結構
+         */
+        function generatePatternRows() {
+            const { rows, cols, grid, mode, lang, compress } = state;
+            const result = [];
+
+            for (let rowNum = 1; rowNum <= rows; rowNum++) {
+                const r = rows - rowNum;
+                const isOddRow = rowNum % 2 === 1;
+                const isRightSide = mode === 'round' ? true : isOddRow;
+
+                const actions = [];
+                if (isRightSide) {
+                    // 正面行：由右往左讀 (col = cols - 1 到 0)
+                    let c = cols - 1;
+                    while (c >= 0) {
+                        const cell = grid[r][c] || makeCell('S01');
+                        const rootCol = cell.type === 'EXT' ? cell.parentCol : c;
+                        const rootCell = grid[r][rootCol] || makeCell('S01');
+                        const def = STITCH_DEFS[rootCell.type] || STITCH_DEFS.S01;
+                        actions.push(lang === 'zh' ? def.rs : def.en);
+                        c = rootCol - 1;
+                    }
+                } else {
+                    // 片織反面行：由左往右讀 (col = 0 到 cols - 1)
+                    let c = 0;
+                    while (c < cols) {
+                        const cell = grid[r][c] || makeCell('S01');
+                        if (cell.type === 'EXT') {
+                            c++;
+                            continue;
+                        }
+                        const def = STITCH_DEFS[cell.type] || STITCH_DEFS.S01;
+                        actions.push(lang === 'zh' ? def.ws : def.en);
+                        c += (def.span || 1);
+                    }
+                }
+
+                // 格式化針目列表 (支援連續合併)
+                const tokens = [];
+                if (compress) {
+                    let i = 0;
+                    while (i < actions.length) {
+                        const curr = actions[i];
+                        let count = 1;
+                        while (i + count < actions.length && actions[i + count] === curr) {
+                            count++;
+                        }
+                        if (count === 1 && curr.length > 3) {
+                            tokens.push(curr);
+                        } else {
+                            tokens.push(`${curr}${count}`);
+                        }
+                        i += count;
+                    }
+                } else {
+                    actions.forEach(act => {
+                        tokens.push(act.length > 3 ? act : `${act}1`);
+                    });
+                }
+
+                const header = lang === 'zh'
+                    ? `第 ${rowNum} 行 (${isRightSide ? '正面 RS' : '反面 WS'})`
+                    : `Row ${rowNum} (${isRightSide ? 'RS' : 'WS'})`;
+
+                const body = tokens.join(', ');
+                result.push({
+                    rowNum,
+                    isRightSide,
+                    header,
+                    body,
+                    fullLine: `${header}: ${body}`
+                });
+            }
+
+            return result;
+        }
+
+        /**
+         * 渲染右側文字編織說明 (卡片與純文字同步更新)
+         */
+        function renderTextPattern() {
+            const patternRows = generatePatternRows();
+            els.rawPatternTextarea.value = patternRows.map(r => r.fullLine).join('\n');
+
+            els.structuredView.innerHTML = '';
+            patternRows.forEach(item => {
+                const isActive = state.highlightEnabled && (state.activeRow === item.rowNum);
+                const isDimmed = state.highlightEnabled && state.focusMode && !isActive;
+
+                const card = document.createElement('div');
+                card.dataset.row = item.rowNum;
+                card.className = `p-3 rounded-xl border transition-all cursor-pointer ${
+                    isActive
+                        ? 'bg-amber-100/90 border-amber-500 ring-2 ring-amber-400/60 shadow-sm'
+                        : (item.isRightSide
+                            ? 'bg-white border-yarn-200 hover:border-amber-400'
+                            : 'bg-yarn-100/60 border-yarn-200 hover:border-rose-300')
+                } ${isDimmed ? 'opacity-40' : 'opacity-100'}`;
+
+                const sideBadge = item.isRightSide
+                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">← 正面 RS</span>`
+                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">→ 反面 WS</span>`;
+
+                const activeBadge = isActive
+                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-600 text-white shadow-xs">正在編織</span>`
+                    : '';
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center space-x-1.5">
+                            <span class="text-xs font-bold ${isActive ? 'text-amber-950' : 'text-yarn-900'}">${item.header}</span>
+                            ${activeBadge}
+                        </div>
+                        ${sideBadge}
+                    </div>
+                    <p class="text-sm font-mono ${isActive ? 'text-amber-950 font-semibold' : 'text-yarn-800'} break-words leading-relaxed">${item.body}</p>
+                `;
+
+                card.addEventListener('click', () => {
+                    setActiveRow(item.rowNum);
+                });
+
+                card.addEventListener('mouseenter', () => {
+                    state.highlightedRow = item.rowNum;
+                    renderChart();
+                });
+                card.addEventListener('mouseleave', () => {
+                    state.highlightedRow = null;
+                    renderChart();
+                });
+
+                els.structuredView.appendChild(card);
+            });
+        }
+
+        /**
+         * 顯示右下角 Toast 提示訊息
+         */
+        function showToast(msg) {
+            els.toastMsg.textContent = msg;
+            els.toastMsg.classList.remove('opacity-0');
+            els.toastMsg.classList.add('opacity-100');
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => {
+                els.toastMsg.classList.remove('opacity-100');
+                els.toastMsg.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        /**
+         * 將純文字編織解反向解析並更新左側圖解網格
+         */
+        function parseTextToChart() {
+            const raw = els.rawPatternTextarea.value.trim();
+            if (!raw) {
+                showToast('請輸入文字編織說明');
+                return;
+            }
+
+            // 建立名稱/英文代號對應針法 ID 的查詢表 (優先匹配正面針法)
+            const lookup = {};
+            Object.values(STITCH_DEFS).forEach(def => {
+                [def.zh, def.rs, def.en, def.name].forEach(key => {
+                    if (key) {
+                        lookup[key.toLowerCase().trim()] = def;
+                    }
+                });
+            });
+            // 補充反面代號查詢（僅在尚未被正面佔用時填入，避免覆蓋基礎下針/上針）
+            Object.values(STITCH_DEFS).forEach(def => {
+                if (def.ws) {
+                    const wsKey = def.ws.toLowerCase().trim();
+                    if (!lookup[wsKey]) {
+                        lookup[wsKey] = def;
+                    }
+                }
+            });
+
+            // 常見別名補充
+            lookup['下針'] = STITCH_DEFS.S01;
+            lookup['上針'] = STITCH_DEFS.S02;
+            lookup['裏針'] = STITCH_DEFS.S02;
+            lookup['掛針'] = STITCH_DEFS.S03;
+            lookup['空針'] = STITCH_DEFS.S03;
+            lookup['滑針'] = STITCH_DEFS.S32;
+            lookup['扭針'] = STITCH_DEFS.S38;
+
+            // 反面視角轉正面圖解符號對照表 (僅用於 WS 行)
+            const wsToRsMap = {
+                'S01': 'S02', // 反面織下針 = 正面顯示上針
+                'S02': 'S01', // 反面織上針 = 正面顯示下針
+                'S04': 'S05', // 反面右上2併1 = 正面右上2併1(上)
+                'S05': 'S04',
+                'S06': 'S07', // 反面左上2併1 = 正面左上2併1(上)
+                'S07': 'S06',
+                'S08': 'S09',
+                'S09': 'S08',
+                'S10': 'S11',
+                'S11': 'S10',
+                'S12': 'S13',
+                'S13': 'S12',
+                'S14': 'S15',
+                'S15': 'S14',
+                'S16': 'S17',
+                'S17': 'S16',
+                'S18': 'S19',
+                'S19': 'S18',
+                'S20': 'S21',
+                'S21': 'S20',
+                'S23': 'S24',
+                'S24': 'S23',
+                'S32': 'S33',
+                'S33': 'S32',
+                'S34': 'S35',
+                'S35': 'S34',
+                'S36': 'S37',
+                'S37': 'S36',
+                'S38': 'S39',
+                'S39': 'S38',
+                'S48': 'S49',
+                'S49': 'S48'
+            };
+
+            const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const parsedRows = [];
+            let maxCols = 0;
+
+            lines.forEach((line, idx) => {
+                // 拆解行號與標題標註 (例如 "第 2 行 (反面 WS):" 或 "Row 2 (WS):")
+                let rowNum = idx + 1;
+                let headerPrefix = '';
+                let body = line;
+
+                const headerMatch = line.match(/^((?:第\s*(\d+)\s*行|Row\s*(\d+))[^:：]*)[:：]\s*(.*)$/i);
+                if (headerMatch) {
+                    headerPrefix = headerMatch[1];
+                    rowNum = parseInt(headerMatch[2] || headerMatch[3], 10);
+                    body = headerMatch[4];
+                }
+
+                // 判斷該行文字屬於正面視角 (RS) 還是反面視角 (WS)
+                const isOddRow = rowNum % 2 === 1;
+                let isRightSide = state.mode === 'round' ? true : isOddRow;
+                if (/正面|RS/i.test(headerPrefix)) {
+                    isRightSide = true;
+                } else if (/反面|WS/i.test(headerPrefix)) {
+                    isRightSide = false;
+                }
+
+                const parts = body.split(/[,，、]+/).map(p => p.trim()).filter(Boolean);
+                const rowCells = [];
+
+                parts.forEach(token => {
+                    // 拆解名稱與尾端次數 (例如 "下2", "k2", "右上2併1")
+                    let namePart = token;
+                    let count = 1;
+                    const countMatch = token.match(/^(.*?)(\d+)$/);
+                    if (countMatch && countMatch[1].trim()) {
+                        const candidateName = countMatch[1].trim().toLowerCase();
+                        if (lookup[candidateName]) {
+                            namePart = countMatch[1].trim();
+                            count = parseInt(countMatch[2], 10);
+                        }
+                    }
+
+                    let def = lookup[namePart.toLowerCase()] || STITCH_DEFS.S01;
+
+                    // 若該行為反面視角 (WS)，將反面執行的針法對應回圖解的正面視角符號
+                    // 這樣圖解轉換回文字解時，就會完整保留原本輸入的針法文字而不會被更動
+                    if (!isRightSide && wsToRsMap[def.id]) {
+                        def = STITCH_DEFS[wsToRsMap[def.id]] || def;
+                    }
+
+                    for (let k = 0; k < count; k++) {
+                        rowCells.push({ def });
+                    }
+                });
+
+                // 計算該行總針寬
+                const rowSpanWidth = rowCells.reduce((acc, item) => acc + (item.def.span || 1), 0);
+                if (rowSpanWidth > maxCols) maxCols = rowSpanWidth;
+                parsedRows.push({ rowNum, isRightSide, rowCells });
+            });
+
+            if (parsedRows.length === 0 || maxCols === 0) {
+                showToast('無法辨識有效的針法文字');
+                return;
+            }
+
+            const newRows = Math.min(40, Math.max(2, parsedRows.length));
+            const newCols = Math.min(30, Math.max(2, maxCols));
+            const newGrid = Array.from({ length: newRows }, () =>
+                Array.from({ length: newCols }, () => makeCell('S01'))
+            );
+
+            parsedRows.forEach((pRow, idx) => {
+                const rowNum = pRow.rowNum <= newRows ? pRow.rowNum : idx + 1;
+                const r = newRows - rowNum;
+                if (r < 0 || r >= newRows) return;
+
+                if (pRow.isRightSide) {
+                    // 正面由右向左填入
+                    let c = newCols - 1;
+                    pRow.rowCells.forEach(({ def }) => {
+                        const span = def.span || 1;
+                        const startC = c - span + 1;
+                        if (startC >= 0) {
+                            newGrid[r][startC] = { type: def.id };
+                            for (let s = 1; s < span; s++) {
+                                newGrid[r][startC + s] = { type: 'EXT', parentCol: startC };
+                            }
+                        }
+                        c -= span;
+                    });
+                } else {
+                    // 反面由左向右填入
+                    let c = 0;
+                    pRow.rowCells.forEach(({ def }) => {
+                        const span = def.span || 1;
+                        if (c + span <= newCols) {
+                            newGrid[r][c] = { type: def.id };
+                            for (let s = 1; s < span; s++) {
+                                newGrid[r][c + s] = { type: 'EXT', parentCol: c };
+                            }
+                        }
+                        c += span;
+                    });
+                }
+            });
+
+            state.rows = newRows;
+            state.cols = newCols;
+            state.grid = newGrid;
+            els.rowsInput.value = newRows;
+            els.colsInput.value = newCols;
+            if (state.activeRow > newRows) state.activeRow = 1;
+            els.presetSelect.value = 'custom';
+
+            renderChart();
+            renderTextPattern();
+            saveToStorage();
+            showToast('已將文字解成功轉換為圖解，並保留原始針法文字！');
+        }
+
+        /**
+         * 綁定所有介面互動與鍵盤快捷鍵事件
+         */
+        function bindEvents() {
+            // 結束網格拖曳繪圖
+            window.addEventListener('mouseup', () => {
+                state.isDrawing = false;
+            });
+
+            // 匯出 / 匯入 TXT 備份檔
+            els.exportTxtBtn.addEventListener('click', exportBackupFile);
+            els.importTxtBtn.addEventListener('click', () => {
+                els.importFileInput.click();
+            });
+            els.importFileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    importBackupFile(e.target.files[0]);
+                    e.target.value = '';
+                }
+            });
+
+            // 範本切換
+            els.presetSelect.addEventListener('change', (e) => {
+                if (e.target.value !== 'custom') {
+                    loadPreset(e.target.value);
+                    showToast('已載入花樣範本');
+                }
+            });
+
+            // 中英文切換
+            els.langZhBtn.addEventListener('click', () => {
+                state.lang = 'zh';
+                els.langZhBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-yarn-900 shadow-sm transition';
+                els.langEnBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition';
+                renderTextPattern();
+                saveToStorage();
+            });
+            els.langEnBtn.addEventListener('click', () => {
+                state.lang = 'en';
+                els.langEnBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-yarn-900 shadow-sm transition';
+                els.langZhBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition';
+                renderTextPattern();
+                saveToStorage();
+            });
+
+            // 手機版分頁切換 (圖解模式 / 文字解模式)
+            els.mobileTabChart.addEventListener('click', () => {
+                els.chartPanel.classList.remove('hidden');
+                els.textPanel.classList.add('hidden');
+                els.textPanel.classList.remove('flex');
+                els.mobileTabChart.className = 'py-1.5 text-xs font-bold rounded-lg bg-white text-amber-700 shadow-sm transition';
+                els.mobileTabText.className = 'py-1.5 text-xs font-bold rounded-lg text-yarn-700 hover:text-yarn-900 transition';
+            });
+            els.mobileTabText.addEventListener('click', () => {
+                els.textPanel.classList.remove('hidden');
+                els.textPanel.classList.add('flex');
+                els.chartPanel.classList.add('hidden');
+                els.mobileTabText.className = 'py-1.5 text-xs font-bold rounded-lg bg-white text-amber-700 shadow-sm transition';
+                els.mobileTabChart.className = 'py-1.5 text-xs font-bold rounded-lg text-yarn-700 hover:text-yarn-900 transition';
+            });
+
+            // 片織 / 圈織切換
+            els.modeFlatBtn.addEventListener('click', () => {
+                state.mode = 'flat';
+                els.modeFlatBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-amber-700 shadow-sm transition';
+                els.modeRoundBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition';
+                els.directionHint.textContent = '片織提示：奇數行 ← (正面)，偶數行 → (反面自動反轉針法)';
+                renderChart();
+                renderTextPattern();
+                saveToStorage();
+            });
+            els.modeRoundBtn.addEventListener('click', () => {
+                state.mode = 'round';
+                els.modeRoundBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-amber-700 shadow-sm transition';
+                els.modeFlatBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-yarn-600 hover:text-yarn-900 transition';
+                els.directionHint.textContent = '圈織提示：每一行皆為正面視角，統一由右往左 ← 編織';
+                renderChart();
+                renderTextPattern();
+                saveToStorage();
+            });
+
+            // 套用網格尺寸
+            els.resizeBtn.addEventListener('click', resizeGrid);
+
+            // 展開/收合針法解說小卡
+            els.toggleGuideBtn.addEventListener('click', () => {
+                state.showGuide = !state.showGuide;
+                els.stitchGuideBox.classList.toggle('hidden', !state.showGuide);
+                els.toggleGuideBtn.textContent = state.showGuide ? '📖 收合針法解說' : '📖 針法詳細解說';
+            });
+
+            // 重置畫布為全下針
+            els.clearChartBtn.addEventListener('click', () => {
+                state.grid = Array.from({ length: state.rows }, () =>
+                    Array.from({ length: state.cols }, () => makeCell('S01'))
+                );
+                els.presetSelect.value = 'custom';
+                renderChart();
+                renderTextPattern();
+                saveToStorage();
+                showToast('已重置為全下針');
+            });
+
+            // 編織進度「上一行」與「做完，下一行」按鈕
+            els.prevRowBtn.addEventListener('click', () => {
+                if (state.activeRow > 1) {
+                    setActiveRow(state.activeRow - 1);
+                } else {
+                    showToast('已經是第 1 行囉！');
+                }
+            });
+
+            const advanceNextRow = () => {
+                if (state.activeRow < state.rows) {
+                    setActiveRow(state.activeRow + 1);
+                    showToast(`完成！進入第 ${state.activeRow} 行`);
+                } else {
+                    setActiveRow(1);
+                    showToast('🎉 已完成整組花樣，循環回到第 1 行！');
+                }
+            };
+            els.nextRowBtn.addEventListener('click', advanceNextRow);
+            els.sideNextRowBtn.addEventListener('click', advanceNextRow);
+
+            // 聚光燈與行標記切換
+            els.toggleFocusModeBtn.addEventListener('click', () => {
+                state.focusMode = !state.focusMode;
+                renderChart();
+                renderTextPattern();
+                saveToStorage();
+            });
+            els.toggleHighlightBtn.addEventListener('click', () => {
+                state.highlightEnabled = !state.highlightEnabled;
+                renderChart();
+                renderTextPattern();
+                saveToStorage();
+            });
+
+            // 合併連續針目選項
+            els.compressCheckbox.addEventListener('change', (e) => {
+                state.compress = e.target.checked;
+                renderTextPattern();
+                saveToStorage();
+            });
+
+            // 切換結構化卡片 / 純文字雙向編輯模式
+            els.toggleTextEditBtn.addEventListener('click', () => {
+                state.isRawEditMode = !state.isRawEditMode;
+                if (state.isRawEditMode) {
+                    els.structuredView.classList.add('hidden');
+                    els.rawEditorView.classList.remove('hidden');
+                    els.rawEditorView.classList.add('flex');
+                    els.toggleTextEditBtn.textContent = '📋 返回卡片檢視';
+                } else {
+                    els.rawEditorView.classList.add('hidden');
+                    els.rawEditorView.classList.remove('flex');
+                    els.structuredView.classList.remove('hidden');
+                    els.toggleTextEditBtn.textContent = '✏️ 編輯純文字';
+                }
+            });
+
+            // 將修改後的純文字反向轉換回圖解
+            els.applyTextToChartBtn.addEventListener('click', parseTextToChart);
+
+            // 複製文字編織解
+            els.copyTextBtn.addEventListener('click', () => {
+                const text = els.rawPatternTextarea.value;
+                const tempArea = document.createElement('textarea');
+                tempArea.value = text;
+                document.body.appendChild(tempArea);
+                tempArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempArea);
+                showToast('已複製文字編織說明到剪貼簿');
+            });
+
+            // 鍵盤快捷鍵：空白鍵 / 上方向鍵推進下一行，下方向鍵退回上一行
+            window.addEventListener('keydown', (e) => {
+                const tag = document.activeElement ? document.activeElement.tagName : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+                if (e.code === 'Space' || e.code === 'ArrowUp') {
+                    e.preventDefault();
+                    advanceNextRow();
+                } else if (e.code === 'ArrowDown') {
+                    e.preventDefault();
+                    if (state.activeRow > 1) setActiveRow(state.activeRow - 1);
+                }
+            });
+        }
+
+        // 啟動應用
+        init();
+    </script>
+</body>
+</html>
